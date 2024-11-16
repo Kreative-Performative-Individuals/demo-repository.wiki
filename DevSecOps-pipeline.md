@@ -85,7 +85,6 @@ This job uses Trivy to scan the file system for secrets and vulnerabilities in d
        skip-setup-trivy: true
    ```
 
----
 
 ### **2. Infrastructure as Code (IaC) Analysis**
 This job uses Trivy to analyze IaC files for misconfigurations and vulnerabilities.
