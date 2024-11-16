@@ -3,13 +3,24 @@
 The `devsecops.yml` file implements a GitHub Actions workflow for **security scanning** as part of a DevSecOps pipeline. This workflow is designed to integrate **Secret Scanning**, **Software Component Analysis (SCA)**, and **Infrastructure as Code (IaC) scanning** into the CI/CD process.
 
 ## **DevSecOps Pipeline**
-The following image sumamrizes what a DevSecOps pipeline looks like
+The following image summarizes what a DevSecOps pipeline looks like
+![DevSecOps pipeline, accessible at: https://owasp.org/www-project-devsecops-guideline/](https://owasp.org/www-project-devsecops-guideline/assets/images/DevSecOps-pipeline.png)
 
+### **DevSecOps Pipeline Stages (Brief Descriptions)**
+
+- **Secret Scanning**: Detects exposed credentials, API keys, and secrets in the codebase to prevent accidental leaks.  
+- **Software Composition Analysis (SCA)**: Scans project dependencies for known vulnerabilities in libraries and packages.  
+- **Static Application Security Testing (SAST)**: Analyzes source code for security vulnerabilities without running the application.  
+- **Infrastructure as Code (IaC) Scanning**: Examines configuration files (e.g., Terraform, Kubernetes) for misconfigurations and security risks.  
+- **Container Scanning**: Scans container images for vulnerabilities in their base OS and included software libraries.  
+- **Dynamic Application Security Testing (DAST)**: Simulates attacks on a running application to identify runtime vulnerabilities like SQL injection or XSS.  
+- **Infrastructure Scanning**: Assesses live infrastructure (e.g., servers, networks) for vulnerabilities and misconfigurations.  
+- **Compliance Check / Policy as Code (PaC)**: Verifies adherence to security and regulatory policies using automated rules and frameworks.  
 ---
 
 ## **Overview**
 
-### **Workflow Name**: `Security Scan Pipeline`
+**Workflow Name**: `Security Scan Pipeline`
 
 ### **Triggers**
 The pipeline runs on the following events:
@@ -123,6 +134,21 @@ This job uses Trivy to analyze IaC files for misconfigurations and vulnerabiliti
      with:
        sarif_file: 'trivy-results.sarif'
    ```
+---
+## **Terminology**
+This section provides definition and terminology for the less-known concepts in this pipeline that would require more search
+
+### **SARIF***
+**SARIF** (Static Analysis Results Interchange Format) is a standardized file format for representing the results of static analysis tools. 
+- Purpose in IaC Scanning: Trivy outputs scan results in SARIF format so they can be uploaded to GitHub’s Security tab for centralized visibility and tracking of vulnerabilities.
+- Example: The `trivy-results.sarif` file is uploaded during the `iac-scan` job to GitHub, enabling users to view detailed misconfiguration findings directly in the repository interface.
+
+### **Artifact**
+An **artifact** in this context is a file or set of files generated during a workflow and uploaded to GitHub Actions for later review or download. For example:
+- In this pipeline, the Trivy JSON report is uploaded as an artifact, in the `fs-scan` job (Secret Scanning & SCA).
+- Artifacts are retained for a specified number of days (default: 90, but set to 30 in this case) and can be accessed through the GitHub Actions interface.
+
+Artifacts allow you to preserve and access scan results after the workflow completes.
 
 ---
 
@@ -131,30 +157,6 @@ The file includes placeholders for additional stages:
 1. **Static Application Security Testing (SAST)**: Potentially using **Bandit** for Python code analysis.
 2. **Dynamic Application Security Testing (DAST)**: Potentially using **OWASP ZAP** for testing live applications.
 3. **Container Scanning**: Using Trivy to scan Docker images for vulnerabilities.
-
----
-
-## **Suggestions for Improvement**
-1. **Use Specific Action Versions**:
-   - Replace `master` with a specific version (e.g., `@0.28.0`) for Trivy to ensure consistency and avoid unexpected changes.
-   
-2. **Create `trivy.yaml` Configuration**:
-   - Customize scan behavior (e.g., exclude directories, adjust severity thresholds).
-   - Example:
-     ```yaml
-     config:
-       ignore-unfixed: true
-       include:
-         - "**/*.yaml"
-         - "**/*.tf"
-       severity: ["CRITICAL", "HIGH"]
-     ```
-
-3. **Document Each Step**:
-   - Add comments in the file to describe each step’s purpose.
-
-4. **Review Scheduled Trigger**:
-   - Enable the weekly scan to catch vulnerabilities even when there are no commits.
 
 ---
 
