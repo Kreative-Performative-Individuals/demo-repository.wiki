@@ -138,7 +138,7 @@ This job uses Trivy to analyze IaC files for misconfigurations and vulnerabiliti
 ## **Terminology**
 This section provides definition and terminology for the less-known concepts in this pipeline that would require more search
 
-### **SARIF***
+### **SARIF**
 **SARIF** (Static Analysis Results Interchange Format) is a standardized file format for representing the results of static analysis tools. 
 - Purpose in IaC Scanning: Trivy outputs scan results in SARIF format so they can be uploaded to GitHub’s Security tab for centralized visibility and tracking of vulnerabilities.
 - Example: The `trivy-results.sarif` file is uploaded during the `iac-scan` job to GitHub, enabling users to view detailed misconfiguration findings directly in the repository interface.
