@@ -123,7 +123,6 @@ This job uses Trivy to analyze IaC files for misconfigurations and vulnerabiliti
        exit-code: '1'
        ignore-unfixed: true
        severity: 'CRITICAL,HIGH'
-       skip-setup-trivy: true
    ```
 
 3. **Upload SARIF Results**:
