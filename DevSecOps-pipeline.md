@@ -21,6 +21,7 @@ The following image summarizes what a DevSecOps pipeline looks like
 ## **Overview**
 
 **Workflow Name**: `Security Scan Pipeline`
+
 ** Source**: The `Security Scan Pipeline` has been created assembling recipes provided in the [Trivy Actions repo](https://github.com/aquasecurity/trivy-action).
 
 ### **Triggers**
@@ -34,10 +35,10 @@ The pipeline runs on the following events:
    ```
 
 ### **Permissions**
-- The workflow operates with **read-only permissions** to repository contents.
-- Specific steps like SARIF uploads use additional permissions:
-  - **`security-events: write`** (for GitHub Security Tab uploads).
-  - **`actions: read`** (for private repositories).
+The workflow uses the following permissions:
+- **`contents: read`**: Fetch repository contents.
+- **`security-events: write`**: Upload SARIF results to the GitHub Security tab.
+- **`actions: read`**: Required for private repositories to fetch Action run status.
 
 ---
 
@@ -48,53 +49,75 @@ This job uses Trivy to scan the file system for secrets and vulnerabilities in d
 
 #### **Steps**
 1. **Checkout Code**:
-   - Downloads the repository's contents for scanning.
+   - Pulls the repository contents for analysis.
    ```yaml
    - name: Checkout code
      uses: actions/checkout@v4
    ```
 
-2. **Generate Trivy Vulnerability Report**:
-   - Runs Trivy in `fs` mode to scan the file system.
-   - Generates a JSON report (`trivy-report.json`) with detailed findings.
-   - **Does not fail the workflow** regardless of findings (`exit-code: 0`).
+2. **Generate JSON Report with Dynamic File Name**:
+   - Creates a JSON vulnerability report with a timestamped file name.
    ```yaml
-   - name: Generate Trivy Vulnerability Report
+   - name: Set JSON report file name
+     run: echo "REPORT_NAME=trivy-fs-report-$(date +'%Y-%m-%d_%H-%M').json" >> $GITHUB_ENV
+   ```
+
+3. **Run Trivy to Generate JSON Report**:
+   - Scans the repository for secrets and vulnerabilities, generating a JSON report.
+   ```yaml
+   - name: Run Trivy in fs mode, generate JSON vulnerability report
      uses: aquasecurity/trivy-action@master
      with:
        scan-type: "fs"
-       output: 'trivy-report.json'
+       output: '${{ env.REPORT_NAME }}'
        format: 'json'
-       scan-ref: '.'
        exit-code: '0'
    ```
 
-3. **Upload Report**:
-   - Saves the report as a GitHub Actions artifact for review.
+4. **Upload JSON Report**:
+   - Saves the JSON report as an artifact for review.
    ```yaml
-   - name: Upload Vulnerability Scan Results
+   - name: Upload vulnerability scan results (JSON)
      uses: actions/upload-artifact@v4
      with:
-       name: trivy-report
-       path: trivy-report.json
+       name: trivy-fs_json-report
+       path: ${{ env.REPORT_NAME }}
        retention-days: 30
    ```
 
-4. **Fail Build on High/Critical Vulnerabilities**:
-   - Re-runs Trivy in `fs` mode.
-   - Fails the job if high or critical vulnerabilities are found (`exit-code: 1`).
-   - Outputs a summary in **table format** for quick inspection in logs.
+5. **Run Trivy to Generate SARIF Report**:
+   - Scans the repository and generates a SARIF report for upload to GitHub Security tab.
    ```yaml
-   - name: Fail build on High/Critical Vulnerabilities
+   - name: Run Trivy in fs mode, generate SARIF vulnerability report
+     uses: aquasecurity/trivy-action@master
+     with:
+       scan-type: "fs"
+       output: 'trivy-fs_sarif-report.sarif'
+       format: 'sarif'
+       exit-code: '0'
+   ```
+
+6. **Upload SARIF Report**:
+   - Publishes the SARIF report to GitHub Security tab.
+   ```yaml
+   - name: Upload vulnerability scan results (sarif)
+     uses: github/codeql-action/upload-sarif@v3
+     if: always()
+     with:
+       sarif_file: 'trivy-fs_sarif-report.sarif'
+   ```
+
+7. **Fail Build on High/Critical Vulnerabilities**:
+   - Fails the build if high or critical vulnerabilities are found.
+   ```yaml
+   - name: Run Trivy in fs mode, fail build on high/critical vulnerabilities
      uses: aquasecurity/trivy-action@master
      with:
        scan-type: "fs"
        format: 'table'
-       scan-ref: '.'
        severity: HIGH,CRITICAL
        ignore-unfixed: true
        exit-code: '1'
-       skip-setup-trivy: true
    ```
 
 
@@ -110,29 +133,31 @@ This job uses Trivy to analyze IaC files for misconfigurations and vulnerabiliti
    ```
 
 2. **Run Trivy in IaC Mode**:
-   - Scans IaC files using Trivy's `config` mode.
+   - Scans IaC files (e.g. Terraform, Kubernetes) using Trivy's `config` mode.
    - Generates results in **SARIF format** for integration with GitHub's Security tab.
    - Fails the job on critical or high vulnerabilities.
    ```yaml
-   - name: Run Trivy vulnerability scanner in IaC mode
+   - name: Run Trivy vulnerability scanner in IaC mode, fail build on high/critical vulnerabilities
      uses: aquasecurity/trivy-action@master
      with:
        scan-type: 'config'
        hide-progress: true
        format: 'sarif'
-       output: 'trivy-results.sarif'
+       output: 'trivy-iac_sarif-report.sarif'
        exit-code: '1'
        ignore-unfixed: true
        severity: 'CRITICAL,HIGH'
    ```
+   - **Oss** As of now, the `exit-code` is `0`, just to try things out.
 
-3. **Upload SARIF Results**:
-   - Publishes the SARIF file to GitHub’s Security tab for visibility.
+3. **Upload SARIF Report**:
+   - Publishes the SARIF report to GitHub Security tab.
    ```yaml
-   - name: Upload Trivy IaC scan results
+   - name: Upload Trivy IaC scan results (sarif)
      uses: github/codeql-action/upload-sarif@v3
+     if: always()
      with:
-       sarif_file: 'trivy-results.sarif'
+       sarif_file: 'trivy-iac_sarif-report.sarif'
    ```
 ---
 ## **Terminology**
@@ -140,12 +165,18 @@ This section provides definition and terminology for the less-known concepts in 
 
 ### **SARIF**
 **SARIF** (Static Analysis Results Interchange Format) is a standardized file format for representing the results of static analysis tools. 
-- Purpose in IaC Scanning: Trivy outputs scan results in SARIF format so they can be uploaded to GitHub’s Security tab for centralized visibility and tracking of vulnerabilities.
-- Example: The `trivy-results.sarif` file is uploaded during the `iac-scan` job to GitHub, enabling users to view detailed misconfiguration findings directly in the repository interface.
+- Purpose: Trivy outputs scan results in SARIF format so they can be uploaded to GitHub’s Security tab for centralized visibility and tracking of vulnerabilities.
+- SARIF reports from both `fs-scan` and `iac-scan` are combined and displayed in the **GitHub Security tab** under **Code scanning alerts**.
+- Ensure workflow permissions include:
+  ```yaml
+  permissions:
+    security-events: write
+  ```
 
 ### **Artifact**
 An **artifact** in this context is a file or set of files generated during a workflow and uploaded to GitHub Actions for later review or download. For example:
 - In this pipeline, the Trivy JSON report is uploaded as an artifact, in the `fs-scan` job (Secret Scanning & SCA).
+- The naming convention of the JSON file includes a timestamp (e.g., `trivy-fs-report-YYYY-MM-DD_HH-MM.json`)
 - Artifacts are retained for a specified number of days (default: 90, but set to 30 in this case) and can be accessed through the GitHub Actions interface.
 
 Artifacts allow you to preserve and access scan results after the workflow completes.
