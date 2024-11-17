@@ -21,6 +21,7 @@ The following image summarizes what a DevSecOps pipeline looks like
 ## **Overview**
 
 **Workflow Name**: `Security Scan Pipeline`
+** Source**: The `Security Scan Pipeline` has been created assembling recipes provided in the [Trivy Actions repo](https://github.com/aquasecurity/trivy-action).
 
 ### **Triggers**
 The pipeline runs on the following events:
