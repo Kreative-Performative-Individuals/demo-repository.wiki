@@ -119,9 +119,79 @@ This job uses Trivy to scan the file system for secrets and vulnerabilities in d
        ignore-unfixed: true
        exit-code: '1'
    ```
+### **2. Static Application Security Testing (SAST) with Bandit**
+This stage performs SAST using Bandit to analyze Python code for vulnerabilities and generates JSON and SARIF reports for review.
 
+#### **Steps**
+1. **Checkout Code**:
+   - Fetches repository contents for analysis.
+   ```yaml
+   - name: Checkout code
+     uses: actions/checkout@v4
+   ```
 
-### **2. Infrastructure as Code (IaC) Analysis**
+2. **Set Up Python**:
+   - Installs Python runtime for running Bandit.
+   ```yaml
+   - name: Set up Python
+     uses: actions/setup-python@v5
+     with:
+       python-version: '3.x'
+   ```
+
+3. **Install Bandit**:
+   - Installs Bandit with SARIF and TOML support.
+   ```yaml
+   - name: Install dependencies
+     run: |
+       python -m pip install --upgrade pip
+       pip install bandit[sarif,toml]
+   ```
+
+4. **Set Dynamic JSON Report File Name**:
+   - Generates a dynamic file name for the JSON report based on the current date and time.
+   ```yaml
+   - name: Set Bandit JSON report file name
+     run: echo "BANDIT_REPORT_NAME=bandit-report_$(date +'%Y-%m-%d_%H-%M').json" >> $GITHUB_ENV
+   ```
+
+5. **Run Bandit and Generate Reports**:
+   - Runs Bandit to generate both JSON and SARIF reports.
+   - **Command Details**:
+     - `set +e`: Ensures both reports are generated even if vulnerabilities are found.
+     - `-r .`: Recursively scans the codebase.
+     - **`continue-on-error: true`**: Ensures subsequent steps run even if the current step fails, allowing the pipeline to generate all reports (e.g., JSON and SARIF) or upload artifacts regardless of vulnerabilities found.
+     ```yaml
+     - name: Run Bandit, generate reports
+       run: |
+         set +e
+         bandit -r . -f json -o ${{ env.BANDIT_REPORT_NAME }}
+         bandit -r . -f sarif -o bandit-sarif-report.sarif
+       continue-on-error: true
+     ```
+
+6. **Upload JSON Report**:
+   - Saves the Bandit JSON report as an artifact for manual review.
+   ```yaml
+   - name: Upload Bandit results (JSON)
+     uses: actions/upload-artifact@v4
+     with:
+       name: bandit-json-report
+       path: ${{ env.BANDIT_REPORT_NAME }}
+       retention-days: 30
+   ```
+
+7. **Upload SARIF Report**:
+   - Publishes the SARIF report to the GitHub Security tab.
+   ```yaml
+   - name: Upload vulnerability results (SARIF)
+     uses: github/codeql-action/upload-sarif@v3
+     if: always()
+     with:
+       sarif_file: 'bandit-sarif-report.sarif'
+   ```
+
+### **3. Infrastructure as Code (IaC) Analysis**
 This job uses Trivy to analyze IaC files for misconfigurations and vulnerabilities.
 
 #### **Steps**
