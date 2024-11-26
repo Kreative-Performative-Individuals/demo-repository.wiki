@@ -1,6 +1,6 @@
 ### **Documentation for Security Scan Pipeline**
 
-The `devsecops.yml` file implements a GitHub Actions workflow for **security scanning** as part of a DevSecOps pipeline. This workflow is designed to integrate **Secret Scanning**, **Software Component Analysis (SCA)**, and **Infrastructure as Code (IaC) scanning** into the CI/CD process.
+The `devsecops.yml` file implements a GitHub Actions workflow for **security scanning** as part of a DevSecOps pipeline. This workflow is designed to integrate **Secret Scanning**, **Software Component Analysis (SCA)**, **Static Application Security Testing (SAST)**, and **Infrastructure as Code (IaC) scanning** into the CI/CD process.
 
 ## **DevSecOps Pipeline**
 The following image summarizes what a DevSecOps pipeline looks like
@@ -22,7 +22,7 @@ The following image summarizes what a DevSecOps pipeline looks like
 
 **Workflow Name**: `Security Scan Pipeline`
 
-** Source**: The `Security Scan Pipeline` has been created assembling recipes provided in the [Trivy Actions repo](https://github.com/aquasecurity/trivy-action).
+**Source**: The `Security Scan Pipeline` has been created assembling recipes provided in the [Trivy Actions repo](https://github.com/aquasecurity/trivy-action), and by using [Bandit](https://bandit.readthedocs.io/en/latest/index.html) directly.
 
 ### **Triggers**
 The pipeline runs on the following events:
@@ -109,6 +109,7 @@ This job uses Trivy to scan the file system for secrets and vulnerabilities in d
 
 7. **Fail Build on High/Critical Vulnerabilities**:
    - Fails the build if high or critical vulnerabilities are found.
+   - Currently disabled, to let every commit pass through.
    ```yaml
    - name: Run Trivy in fs mode, fail build on high/critical vulnerabilities
      uses: aquasecurity/trivy-action@master
@@ -255,9 +256,8 @@ Artifacts allow you to preserve and access scan results after the workflow compl
 
 ## **Future Enhancements**
 The file includes placeholders for additional stages:
-1. **Static Application Security Testing (SAST)**: Potentially using **Bandit** for Python code analysis.
-2. **Dynamic Application Security Testing (DAST)**: Potentially using **OWASP ZAP** for testing live applications.
-3. **Container Scanning**: Using Trivy to scan Docker images for vulnerabilities.
+1. **Dynamic Application Security Testing (DAST)**: Potentially using **OWASP ZAP** for testing live applications.
+2. **Container Scanning**: Using Trivy to scan Docker images for vulnerabilities.
 
 ---
 
